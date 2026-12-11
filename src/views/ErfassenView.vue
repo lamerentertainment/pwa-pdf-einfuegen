@@ -2,9 +2,7 @@
 import { computed, nextTick, onActivated, onMounted, ref, watch, watchEffect } from 'vue';
 import { ArrowUpTrayIcon, ChevronDownIcon, ClipboardDocumentIcon, ArrowDownTrayIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import ReviewPane from '../components/ReviewPane.vue';
-import { cancel, closeDocument, documentState, openFile } from '../capture/documentStore.js';
-import { joinPages } from '../capture/joinPages.js';
-import { planPagination } from '../capture/actPagination.js';
+import { cancel, closeDocument, documentState, documentText, openFile, pagination } from '../capture/documentStore.js';
 import ocrService from '../ocr/ocrService.js';
 import { EXAMPLES, exampleUrl, loadExample } from '../capture/examples.js';
 import { formatBytes, models, modelSize } from '../models/modelStore.js';
@@ -37,7 +35,6 @@ watchEffect(() => {
 const ocrEffective = computed(() => captureModels.some(m => m.option === 'ocr' && isEffective(m)));
 const dragging = ref(false);
 const fileInput = ref(null);
-const pageMarkers = ref(false);
 const copied = ref(false);
 const exampleMenu = ref(null);
 // Hover-Kästen (Modelle nach ID, «textaufbau»), die per Klick auf den Titel eingeklappt wurden
@@ -66,16 +63,13 @@ onActivated(refreshModels);
 const hasDocument = computed(() => documentState.pages.length > 0);
 // Seitenmarker mit Aktenpaginierung, wenn der Dateiname einer Konvention folgt (actPagination.js).
 // Bewusst ohne Hinweis in der Oberfläche, solange keine Konvention erkannt wird.
-const paginationPlan = computed(() => documentState.fileName
-    ? planPagination(documentState.fileName, documentState.pages.length) : null);
-const pageStart = computed(() => documentState.pageStart ?? paginationPlan.value?.start);
-const pageName = computed(() => {
-    const plan = paginationPlan.value;
-    return plan ? n => plan.pagination.name(pageStart.value + n - 1) : undefined;
-});
-const fullText = computed(() => joinPages(documentState.pages, { pageMarkers: pageMarkers.value, pageName: pageName.value }));
+const paginationState = computed(() => pagination(documentState));
+const paginationPlan = computed(() => paginationState.value.plan);
+const pageStart = computed(() => paginationState.value.start);
+const pageName = computed(() => paginationState.value.name);
+const fullText = computed(() => documentText(documentState));
 // Seitenmarker über der Seitenvorschau, zum Prüfen (nur wenn Seitenmarker an sind)
-const markerName = computed(() => (pageMarkers.value ? pageName.value ?? (n => `Seite ${n}`) : null));
+const markerName = computed(() => (documentState.pageMarkers ? pageName.value ?? (n => `Seite ${n}`) : null));
 
 // Erklärt, woher der erste Beleg kommt
 const paginationInfo = computed(() => {
@@ -142,7 +136,7 @@ function keepPageStart() {
     documentState.pageStart = paginationPlan.value.start;
     startDialog.value.close();
 }
-watch([pageMarkers, paginationPlan], ([markers, plan]) => {
+watch([() => documentState.pageMarkers, paginationPlan], ([markers, plan]) => {
     if (markers && plan?.ask && documentState.pageStart === null) askPageStart();
 });
 const stats = computed(() => {
@@ -464,7 +458,7 @@ function noticeText(notice) {
             </span>
             <div class="ml-auto flex flex-wrap items-center gap-2">
               <label class="flex items-center gap-2 text-sm">
-                <input v-model="pageMarkers" type="checkbox" class="checkbox checkbox-xs" /> Seitenmarker
+                <input v-model="documentState.pageMarkers" type="checkbox" class="checkbox checkbox-xs" /> Seitenmarker
               </label>
               <button class="btn btn-sm" @click="copyAll">
                 <ClipboardDocumentIcon class="size-4" /> {{ copied ? 'Kopiert' : 'Gesamttext kopieren' }}
@@ -473,7 +467,7 @@ function noticeText(notice) {
               <button class="btn btn-sm btn-ghost" @click="closeDocument"><XMarkIcon class="size-4" /> Schliessen</button>
             </div>
           </div>
-          <p v-if="pageMarkers && paginationPlan" class="text-sm opacity-70">
+          <p v-if="documentState.pageMarkers && paginationPlan" class="text-sm opacity-70">
             {{ paginationInfo }}
             <button class="link" @click="askPageStart">Ersten Beleg ändern</button>
           </p>

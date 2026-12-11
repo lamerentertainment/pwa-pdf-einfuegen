@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue';
 import { ArrowDownTrayIcon, ClipboardDocumentIcon, Cog6ToothIcon, DocumentArrowDownIcon, StopIcon, SparklesIcon } from '@heroicons/vue/24/outline';
-import { documentState } from '../capture/documentStore.js';
-import { joinPages } from '../capture/joinPages.js';
+import { documentState, documentText } from '../capture/documentStore.js';
 import { processState } from '../process/processStore.js';
 import { formatBytes, modelSize } from '../models/modelStore.js';
 import llm, { checkWebGPU, fillPrompt, installedLlms, LLM_MODELS } from '../llm/llmService.js';
@@ -93,7 +92,7 @@ onMounted(async () => {
 onActivated(refresh);
 
 function fromStage1() {
-    input.value = joinPages(documentState.pages);
+    input.value = documentText();
 }
 
 function fromStage2() {

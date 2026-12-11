@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, toRef, watch } from 'vue';
 import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, Cog6ToothIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline';
-import { documentState } from '../capture/documentStore.js';
-import { joinPages } from '../capture/joinPages.js';
+import { documentState, documentText } from '../capture/documentStore.js';
 import { ALLE_SCHRITTE, processText, SCHRITT_GRUPPEN, SCHRITTE, WORDLIST_SOURCE } from '../process/rules.js';
 import {
     aendereKonvertierung, dupliziereKonvertierung, entferneEintrag, erstelleKonvertierung, findeKonvertierung, istAusgeblendet,
@@ -63,7 +62,7 @@ function run() {
 }
 
 function fromCapture() {
-    input.value = joinPages(documentState.pages);
+    input.value = documentText();
 }
 
 // Wörter des Ergebnisses mit ihrer Lage im Ergebnistext (für die Zuordnung per Klick)

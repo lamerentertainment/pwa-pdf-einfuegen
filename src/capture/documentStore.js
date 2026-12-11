@@ -3,6 +3,8 @@
 import { markRaw, reactive } from 'vue';
 import { DEFAULT_OPTIONS } from './options.js';
 import { buildPageTexts } from './pageModel.js';
+import { joinPages } from './joinPages.js';
+import { planPagination } from './actPagination.js';
 
 export const documentState = reactive({
     fileName: null,
@@ -20,7 +22,25 @@ export const documentState = reactive({
     recapture: null,
     // Erster Beleg der Seitenmarker, vom Benutzer bestätigt (actPagination.js); null: noch offen
     pageStart: null,
+    // Seitenmarker «--- Seite 1 ---» im Gesamttext (Schalter in Stufe 1, gilt auch für die Übernahme in Stufe 2 und 3)
+    pageMarkers: false,
 });
+
+/**
+ * Name der Seitenmarker nach der Aktenpaginierung (actPagination.js), wenn der Dateiname einer
+ * Konvention folgt; sonst undefined (dann «Seite n»).
+ * @returns {{plan: object|null, start: number|undefined, name: ((n: number) => string)|undefined}}
+ */
+export function pagination(state = documentState) {
+    const plan = state.fileName ? planPagination(state.fileName, state.pages.length) : null;
+    const start = state.pageStart ?? plan?.start;
+    return { plan, start, name: plan ? n => plan.pagination.name(start + n - 1) : undefined };
+}
+
+/** Gesamttext des Dokuments, mit Seitenmarkern, wenn sie in Stufe 1 angewählt sind. */
+export function documentText(state = documentState) {
+    return joinPages(state.pages, { pageMarkers: state.pageMarkers, pageName: pagination(state).name });
+}
 
 export async function closeDocument() {
     const pdf = documentState.pdf;
